@@ -1,0 +1,5 @@
+# Stable rustfmt configuration aligned with Google's Rust Style Guide.
+# Module-level import granularity (`use foo::bar::{A, B};` with no nested `::`)
+# is enforced by convention and checked in CI.
+edition = "2024"
+max_width = 100

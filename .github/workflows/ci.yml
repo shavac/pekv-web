@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: Format & Import Conventions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+      - name: Check flat module-level imports (Google Rust Style Guide)
+        run: |
+          if grep -rnE '^\s*(pub\s+)?use\s+.*::\{[^}]*::' src/ tests/ examples/; then
+            echo "Nested braced imports are forbidden; use module-level imports."
+            exit 1
+          fi
+          if grep -rnE '^\s*(pub\s+)?use\s+.*::\*;' src/; then
+            echo "Wildcard glob imports are forbidden inside src/."
+            exit 1
+          fi
+
+  test-and-lint:
+    name: Test & Clippy (${{ matrix.os }}, features=${{ matrix.features }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        features: ["default", "no-default"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy (default features)
+        if: matrix.features == 'default'
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Clippy (no default features)
+        if: matrix.features == 'no-default'
+        run: |
+          cargo clippy --no-default-features --all-targets -- -D warnings
+          cargo clippy --no-default-features --features js-sdk --all-targets -- -D warnings
+          cargo clippy --no-default-features --features raw-api --all-targets -- -D warnings
+      - name: Tests (default features)
+        if: matrix.features == 'default'
+        run: cargo test
+      - name: Tests (no default features)
+        if: matrix.features == 'no-default'
+        run: cargo test --no-default-features
+
+  docs:
+    name: Rustdoc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
+      - run: cargo test --doc --all-features
+      - run: cargo test --doc --no-default-features
+
+  docsrs:
+    name: Docs.rs Nightly Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --no-deps --all-features
+
+  js-sdk:
+    name: JavaScript SDK Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tests/js_sdk_smoke.mjs
+
+  msrv:
+    name: MSRV (1.88.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - run: cargo check --all-targets
+      - run: cargo check --no-default-features --all-targets
