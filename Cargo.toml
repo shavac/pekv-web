@@ -1,6 +1,6 @@
 [package]
 name = "pekv-web"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -16,6 +16,7 @@ exclude = [".github/", ".cargo/", "Cargo.lock"]
 default = ["js-sdk", "raw-api"]
 js-sdk = []
 raw-api = []
+assets = ["dep:imagesize", "dep:infer", "dep:tempfile", "tokio/fs", "tokio/io-util", "tokio-util/io"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -29,16 +30,19 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 getrandom = "0.2"
 http = "1"
+imagesize = { version = "0.15", optional = true }
+infer = { version = "0.22", optional = true }
 log = "0.4"
 parking_lot = "0.12"
-pekv = { version = "0.1", default-features = false }
+pekv = { version = "0.1.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tempfile = { version = "3", optional = true }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 tokio-util = "0.7"
 
 [dev-dependencies]
-pekv = { version = "0.1", features = ["redb"] }
+pekv = { version = "0.1.1", features = ["redb"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 
 [[example]]

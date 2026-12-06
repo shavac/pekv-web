@@ -549,6 +549,27 @@ impl WebEventHub {
         delivered
     }
 
+    /// Broadcast a `topic.message` frame across multiple `owner_domains` (deduplicated),
+    /// returning the total number of SSE client deliveries.
+    pub fn broadcast_topic_message<'a, I>(
+        &self,
+        owner_domains: I,
+        topic: &str,
+        payload: &serde_json::Value,
+    ) -> usize
+    where
+        I: IntoIterator<Item = &'a str>,
+    {
+        let mut seen = HashSet::new();
+        let mut total = 0usize;
+        for domain in owner_domains {
+            if seen.insert(domain) {
+                total += self.publish_topic_message(domain, topic, payload);
+            }
+        }
+        total
+    }
+
     /// Broadcast an `acl.changed` event to affected tenants and admin subscribers.
     pub fn publish_acl_changed(
         &self,
@@ -707,6 +728,13 @@ impl WebEventHub {
             {
                 log::warn!("Dropped '{event}' SSE frame for slow admin client '{client_id}'");
             }
+        }
+    }
+
+    /// Serialize `payload` as JSON and broadcast it as an admin-only SSE frame.
+    pub fn publish_admin_json<T: Serialize>(&self, event: &'static str, payload: &T) {
+        if let Ok(data) = serde_json::to_string(payload) {
+            self.publish_admin_event(event, &data);
         }
     }
 }
